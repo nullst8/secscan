@@ -1,10 +1,12 @@
 mod detectors;
 mod finding;
+mod scanner;
 
 use clap::Parser;
 use finding::Finding;
+use ignore::Walk;
 use regex::Regex;
-use std::fs;
+use scanner::scan_file;
 
 #[derive(Parser)]
 #[command(name = "secscan")]
@@ -20,7 +22,6 @@ struct Args {
 
 fn main() {
     let args = Args::parse();
-    let contents = fs::read_to_string(&args.path).expect("could not read file");
 
     let rules = detectors::build_detectors();
     let token_re = Regex::new(r"[A-Za-z0-9+/=_-]{16,}").expect("bad regex");
@@ -28,44 +29,26 @@ fn main() {
 
     let mut findings: Vec<Finding> = Vec::new();
 
-    for (i, line) in contents.lines().enumerate() {
-        for (name, re) in &rules {
-            if let Some(m) = re.find(line) {
-                if !detectors::is_false_positive(m.as_str()) {
-                    findings.push(Finding {
-                        line: i + 1,
-                        rule: name.clone(),
-                        secret: m.as_str().to_string(),
-                    });
-                }
-            }
-        }
+    for result in Walk::new(&args.path) {
+        let entry = match result {
+            Ok(e) => e,
+            Err(_) => continue,
+        };
 
-        let threshold = detectors::entropy_threshold(line, &context_re, args.min_entropy);
-        for m in token_re.find_iter(line) {
-            let token = m.as_str();
-            if detectors::is_false_positive(m.as_str()) {
-                continue;
-            }
-            let entropy = detectors::shanon_entropy(token);
-            if entropy >= threshold {
-                let reason = if entropy >= args.min_entropy {
-                    "high entropy"
-                } else {
-                    "entropy and context"
-                };
+        if entry.path().is_file() {
+            let path = entry.path().to_string_lossy().to_string();
 
-                findings.push(Finding {
-                    line: i + 1,
-                    rule: reason.to_string(),
-                    secret: token.to_string(),
-                });
-            }
+            findings.extend(scan_file(
+                &path,
+                &rules,
+                &token_re,
+                &context_re,
+                args.min_entropy,
+            ));
         }
     }
 
     let findings_new = finding::dedupe(findings);
-
     for f in &findings_new {
         let shown = if args.no_redact {
             f.secret.clone()
@@ -73,7 +56,7 @@ fn main() {
             f.redacted()
         };
 
-        println!("line {}: [{}] -> {}", f.line, f.rule, shown);
+        println!("{}:{} [{}] -> {}",f.path, f.line, f.rule, shown);
     }
     println!("\n{} findings(s).\n", findings_new.len());
 }

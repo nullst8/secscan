@@ -1,6 +1,7 @@
 #[derive(Debug, Clone)]
 
 pub struct Finding {
+    pub path: String,
     pub line: usize,
     pub rule: String,
     pub secret: String,
