@@ -1,9 +1,6 @@
 use regex::Regex;
 use std::collections::HashMap;
 
-pub const BAR_WITH_CONTEXT: f64 = 3.5;
-pub const BAR_WITHOUT_CONTEXT: f64 = 4.5;
-
 pub fn build_detectors() -> Vec<(String, Regex)> {
     vec![
         (
@@ -47,11 +44,11 @@ pub fn context_heuristic_regex() -> Regex {
         .expect("bad context regex")
 }
 
-pub fn entropy_threshold(line: &str, context_re: &Regex) -> f64 {
+pub fn entropy_threshold(line: &str, context_re: &Regex, strict: f64) -> f64 {
     if context_re.is_match(line) {
-        BAR_WITH_CONTEXT
+        strict - 1.0
     } else {
-        BAR_WITHOUT_CONTEXT
+        strict
     }
 }
 

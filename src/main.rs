@@ -1,14 +1,26 @@
 mod detectors;
 mod finding;
 
+use clap::Parser;
 use finding::Finding;
 use regex::Regex;
-use std::env;
 use std::fs;
 
+#[derive(Parser)]
+#[command(name = "secscan")]
+struct Args {
+    path: String,
+
+    #[arg(long, default_value_t = 4.5)]
+    min_entropy: f64,
+
+    #[arg(long)]
+    no_redact: bool,
+}
+
 fn main() {
-    let path = env::args().nth(1).expect("usage: secretscan <file>");
-    let contents = fs::read_to_string(&path).expect("could not read file");
+    let args = Args::parse();
+    let contents = fs::read_to_string(&args.path).expect("could not read file");
 
     let rules = detectors::build_detectors();
     let token_re = Regex::new(r"[A-Za-z0-9+/=_-]{16,}").expect("bad regex");
@@ -29,7 +41,7 @@ fn main() {
             }
         }
 
-        let threshold = detectors::entropy_threshold(line, &context_re);
+        let threshold = detectors::entropy_threshold(line, &context_re, args.min_entropy);
         for m in token_re.find_iter(line) {
             let token = m.as_str();
             if detectors::is_false_positive(m.as_str()) {
@@ -37,7 +49,7 @@ fn main() {
             }
             let entropy = detectors::shanon_entropy(token);
             if entropy >= threshold {
-                let reason = if entropy >= detectors::BAR_WITHOUT_CONTEXT {
+                let reason = if entropy >= args.min_entropy {
                     "high entropy"
                 } else {
                     "entropy and context"
@@ -52,10 +64,16 @@ fn main() {
         }
     }
 
-    let findings_new=finding::dedupe(findings);
+    let findings_new = finding::dedupe(findings);
 
     for f in &findings_new {
-        println!("line {}: [{}] -> {}",f.line,f.rule,f.secret);
+        let shown = if args.no_redact {
+            f.secret.clone()
+        } else {
+            f.redacted()
+        };
+
+        println!("line {}: [{}] -> {}", f.line, f.rule, shown);
     }
     println!("\n{} findings(s).\n", findings_new.len());
 }
