@@ -1,6 +1,7 @@
 mod detectors;
 mod finding;
 mod scanner;
+mod validator;
 
 use clap::Parser;
 use finding::Finding;
@@ -18,6 +19,9 @@ struct Args {
 
     #[arg(long)]
     no_redact: bool,
+
+    #[arg(long)]
+    validate: bool,
 }
 
 fn main() {
@@ -49,14 +53,41 @@ fn main() {
     }
 
     let findings_new = finding::dedupe(findings);
-    for f in &findings_new {
+    // println!("{}:{} [{}] -> {}",f.path, f.line, f.rule, shown);
+    let mut results: Vec<(Finding, Option<validator::Validity>)> = findings_new
+        .into_iter()
+        .map(|f| {
+            let v = if args.validate {
+                Some(if f.rule == "Github Token" {
+                    validator::validate_github(&f.secret)
+                } else {
+                    validator::Validity::Unknown("no validator for this rule".to_string())
+                })
+            } else {
+                None
+            };
+            (f, v)
+        })
+        .collect();
+
+    results.sort_by_key(|(_, v)| match v {
+        Some(validator::Validity::Valid) => 0,
+        Some(validator::Validity::Unknown(_)) => 1,
+        Some(validator::Validity::Invalid) => 2,
+        None => 3,
+    });
+
+    for (f, v) in &results {
         let shown = if args.no_redact {
             f.secret.clone()
         } else {
             f.redacted()
         };
 
-        println!("{}:{} [{}] -> {}",f.path, f.line, f.rule, shown);
+        match v {
+            Some(val) => println!("{}:{} [{}] {:?} -> {}", f.path, f.line, f.rule, val, shown),
+            None => println!("{}:{} [{}] -> {}", f.path, f.line, f.rule, shown),
+        }
     }
-    println!("\n{} findings(s).\n", findings_new.len());
+    println!("\n{} findings(s).\n", results.len());
 }

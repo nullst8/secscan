@@ -9,7 +9,7 @@ pub fn build_detectors() -> Vec<(String, Regex)> {
         ),
         (
             "Github Token".to_string(),
-            Regex::new(r"gh[pousr]_[0-9A-Z]{36,}").expect("bad regex"),
+            Regex::new(r"gh[pousr]_[0-9A-Za-z]{36,}").expect("bad regex"),
         ),
         (
             "Stripe Key".to_string(),
