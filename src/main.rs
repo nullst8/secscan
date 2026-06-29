@@ -9,6 +9,7 @@ use ignore::Walk;
 use regex::Regex;
 use scanner::scan_file;
 use serde::Serialize;
+use std::collections::HashSet;
 
 #[derive(Serialize)]
 struct JsonFinding {
@@ -38,12 +39,28 @@ struct Args {
     json: bool,
 }
 
+fn load_allowlist(path: &str) -> HashSet<String> {
+    let mut set = HashSet::new();
+    if let Ok(contents) = std::fs::read_to_string(path) {
+        for line in contents.lines() {
+            let line = line.trim();
+
+            if !line.is_empty() && !line.starts_with('#') {
+                set.insert(line.to_string());
+            }
+        }
+    }
+    set
+}
+
 fn main() {
     let args = Args::parse();
 
     let rules = detectors::build_detectors();
     let token_re = Regex::new(r"[A-Za-z0-9+/=_-]{16,}").expect("bad regex");
     let context_re = detectors::context_heuristic_regex();
+
+    let allow = load_allowlist(".secretscanignore");
 
     let mut findings: Vec<Finding> = Vec::new();
 
@@ -67,7 +84,11 @@ fn main() {
     }
 
     let findings_new = finding::dedupe(findings);
-    // println!("{}:{} [{}] -> {}",f.path, f.line, f.rule, shown);
+    let findings_new: Vec<Finding> = findings_new
+        .into_iter()
+        .filter(|f| !allow.contains(&f.fingerprint()))
+        .collect();
+
     let mut results: Vec<(Finding, Option<validator::Validity>)> = findings_new
         .into_iter()
         .map(|f| {

@@ -1,3 +1,5 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 #[derive(Debug, Clone)]
 
 pub struct Finding {
@@ -18,6 +20,13 @@ impl Finding {
         let first: String = chars[..4].iter().collect();
         let last: String = chars[n - 4..].iter().collect();
         format!("{}...{} ({} chars)", first, last, n)
+    }
+
+    pub fn fingerprint(&self) -> String {
+        let mut hasher=DefaultHasher::new();
+        self.path.hash(&mut hasher);
+        self.secret.hash(&mut hasher);
+        format!("{:016x}",hasher.finish())
     }
 }
 
