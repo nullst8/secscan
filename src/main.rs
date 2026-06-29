@@ -8,6 +8,17 @@ use finding::Finding;
 use ignore::Walk;
 use regex::Regex;
 use scanner::scan_file;
+use serde::Serialize;
+
+#[derive(Serialize)]
+struct JsonFinding {
+    path: String,
+    line: usize,
+    rule: String,
+    secret: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    validity: Option<String>,
+}
 
 #[derive(Parser)]
 #[command(name = "secscan")]
@@ -22,6 +33,9 @@ struct Args {
 
     #[arg(long)]
     validate: bool,
+
+    #[arg(long)]
+    json: bool,
 }
 
 fn main() {
@@ -79,16 +93,35 @@ fn main() {
         None => 3,
     });
 
-    for (f, v) in &results {
-        let shown = if args.no_redact {
-            f.secret.clone()
-        } else {
-            f.redacted()
-        };
+    if args.json {
+        let out: Vec<JsonFinding> = results
+            .iter()
+            .map(|(f, v)| JsonFinding {
+                path: f.path.clone(),
+                line: f.line,
+                rule: f.rule.clone(),
+                secret: if args.no_redact {
+                    f.secret.clone()
+                } else {
+                    f.redacted()
+                },
+                validity: v.as_ref().map(|val| val.to_string()),
+            })
+            .collect();
 
-        match v {
-            Some(val) => println!("{}:{} [{}] {} -> {}", f.path, f.line, f.rule, val, shown),
-            None => println!("{}:{} [{}] -> {}", f.path, f.line, f.rule, shown),
+        println!("{}", serde_json::to_string_pretty(&out).unwrap());
+    } else {
+        for (f, v) in &results {
+            let shown = if args.no_redact {
+                f.secret.clone()
+            } else {
+                f.redacted()
+            };
+
+            match v {
+                Some(val) => println!("{}:{} [{}] {} -> {}", f.path, f.line, f.rule, val, shown),
+                None => println!("{}:{} [{}] -> {}", f.path, f.line, f.rule, shown),
+            }
         }
     }
     println!("\n{} findings(s).\n", results.len());
