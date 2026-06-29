@@ -1,9 +1,20 @@
+use std::fmt;
+
 #[derive(Debug)]
-#[allow(dead_code)] // remove after completion of project
 pub enum Validity {
     Valid,
     Invalid,
     Unknown(String),
+}
+
+impl fmt::Display for Validity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Validity::Valid => write!(f,"LIVE"),
+            Validity::Invalid => write!(f,"dead"),
+            Validity::Unknown(why) => write!(f,"unknown({})",why)
+        }
+    }
 }
 
 pub fn validate_github(token: &str) -> Validity {

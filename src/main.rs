@@ -85,7 +85,7 @@ fn main() {
         };
 
         match v {
-            Some(val) => println!("{}:{} [{}] {:?} -> {}", f.path, f.line, f.rule, val, shown),
+            Some(val) => println!("{}:{} [{}] {} -> {}", f.path, f.line, f.rule, val, shown),
             None => println!("{}:{} [{}] -> {}", f.path, f.line, f.rule, shown),
         }
     }
