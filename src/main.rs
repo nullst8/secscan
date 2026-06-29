@@ -13,6 +13,7 @@ use std::collections::HashSet;
 
 #[derive(Serialize)]
 struct JsonFinding {
+    fingerprint: String,
     path: String,
     line: usize,
     rule: String,
@@ -118,6 +119,7 @@ fn main() {
         let out: Vec<JsonFinding> = results
             .iter()
             .map(|(f, v)| JsonFinding {
+                fingerprint: f.fingerprint(),
                 path: f.path.clone(),
                 line: f.line,
                 rule: f.rule.clone(),
