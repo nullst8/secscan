@@ -60,6 +60,8 @@ fn main() {
             let v = if args.validate {
                 Some(if f.rule == "Github Token" {
                     validator::validate_github(&f.secret)
+                } else if f.rule == "Stripe Key" {
+                    validator::validate_stripe(&f.secret)
                 } else {
                     validator::Validity::Unknown("no validator for this rule".to_string())
                 })

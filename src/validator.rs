@@ -31,3 +31,23 @@ pub fn validate_github(token: &str) -> Validity {
         Err(e) => Validity::Unknown(e.to_string()),
     }
 }
+
+fn basic_auth(key:&str) -> String {
+    use base64::Engine;
+    let encoded=base64::engine::general_purpose::STANDARD.encode(format!("{}:",key));
+
+    format!("Basic {}",encoded)
+}
+
+pub fn validate_stripe(key:&str) -> Validity {
+    let result=ureq::get("https://api.stripe.com/v1/balance")
+        .header("Authorization", &basic_auth(key))
+        .call();
+
+    match result {
+        Ok(_resp) => Validity::Valid,
+        Err(ureq::Error::StatusCode(401)) => Validity::Invalid,
+        Err(ureq::Error::StatusCode(code)) => Validity::Unknown(format!("HTTP {}", code)),
+        Err(e) => Validity::Unknown(e.to_string())
+    }
+}
