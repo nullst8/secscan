@@ -101,3 +101,64 @@ pub fn is_false_positive(token: &str) -> bool {
 
     false
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn entropy_of_repeated_char_is_zero() {
+        assert_eq!(shanon_entropy("aaaaaaaaaaaaa"), 0.0);
+    }
+
+    #[test]
+    fn entropy_of_empty_is_zero() {
+        assert_eq!(shanon_entropy(""), 0.0);
+    }
+
+    #[test]
+    fn entropy_of_random_string_is_high() {
+        let e = shanon_entropy("Hq7Zx2Vn9Kp4Wm6Rt3Yb8Lc5Df1Gj0Es");
+        assert!(e > 4.0, "expected entropy > 4.0, got {}", e);
+    }
+
+    #[test]
+    fn suppresses_uuids_and_hashes() {
+        assert!(is_false_positive("550e8400-e29b-41d4-a716-446655440000"));
+        assert!(is_false_positive("5d41402abc4b2a76b9719d911017c592"));
+    }
+
+    #[test]
+    fn suppresses_placeholders_and_sequences() {
+        assert!(is_false_positive("AKIAEXAMPLEKEY12345X"));
+        assert!(is_false_positive(
+            "abcdefghijklmnopqrstuvwxyz0123456789ABCDEF"
+        ));
+    }
+
+    #[test]
+    fn keeps_real_looking_secrets() {
+        assert!(!is_false_positive("Hq7Zx2Vn9Kp4Wm6Rt3Yb8Lc5Df1Gj0Es"));
+        assert!(!is_false_positive("9mK2pQx7vL4nR8wT3yB6cH1jD5fG0eA"));
+    }
+
+    #[test]
+    fn github_regex_matches_realistic_token() {
+        let rules = build_detectors();
+        let gh = rules
+            .iter()
+            .find(|(name, _)| name.as_str() == "Github Token")
+            .unwrap();
+        assert!(gh.1.is_match("ghp_0123456789abcdefghijklmnopqrstuvwxyz"))
+    }
+
+    #[test]
+    fn aws_regex_matches_key_containing_zero() {
+        let rules = build_detectors();
+        let aws = rules
+            .iter()
+            .find(|(name, _)| name.as_str() == "AWS Access Key")
+            .unwrap();
+        assert!(aws.1.is_match("AKIA0KZ7QF9PLM2WX8VT"));
+    }
+}
