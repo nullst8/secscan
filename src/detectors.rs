@@ -52,6 +52,25 @@ pub fn entropy_threshold(line: &str, context_re: &Regex, strict: f64) -> f64 {
     }
 }
 
+fn longest_sequential_run(s: &str) -> usize {
+    let chars: Vec<char> = s.chars().collect();
+    let mut longest = 1usize;
+    let mut current = 1usize;
+
+    for i in 1..chars.len() {
+        let diff = chars[i] as i32 - chars[i - 1] as i32;
+        if diff == 1 || diff == -1 {
+            current += 1;
+            if current > longest {
+                longest = current;
+            }
+        } else {
+            current = 1;
+        }
+    }
+    longest
+}
+
 pub fn is_false_positive(token: &str) -> bool {
     let lower = token.to_lowercase();
     let placeholders = [
@@ -72,7 +91,11 @@ pub fn is_false_positive(token: &str) -> bool {
     let hex_only: String = token.chars().filter(|c| *c != '-').collect();
     let all_hex = !hex_only.is_empty() && hex_only.chars().all(|c| c.is_ascii_hexdigit());
     let len = hex_only.len();
+
     if all_hex && (len == 32 || len == 40 || len == 64) {
+        return true;
+    }
+    if longest_sequential_run(token) >= 20 {
         return true;
     }
 
